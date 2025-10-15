@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نتعلم مع النجدة التعليمية - اختبار الرياضيات الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; background: linear-gradient(135deg, #667eea, #764ba2); min-height:100vh; display:flex; justify-content:center; align-items:center; padding:1rem;}
+        .game-container {max-width:90%; width:500px; background-color:rgba(255,255,255,0.95); backdrop-filter:blur(10px); box-shadow:0 25px 50px -12px rgba(0,0,0,0.25); border-radius:1.5rem; border:1px solid rgba(255,255,255,0.2); padding:2rem; text-align:center; position:relative;}
+        .option-button {transition:all 0.2s; border:2px solid #e2e8f0; background-color:#f8fafc; padding:1rem; border-radius:0.75rem; font-size:1.25rem; font-weight:600;}
+        .option-button:hover:not(:disabled) {transform:translateY(-4px) scale(1.02); box-shadow:0 8px 15px rgba(99,102,241,0.2); border-color:#6366f1;}
+        .option-button:disabled {cursor:not-allowed; opacity:0.7;}
+        .option-button.correct {background:linear-gradient(to right,#22c55e,#16a34a); color:white; border-color:#15803d; transform:scale(1.05);}
+        .option-button.incorrect {background:linear-gradient(to right,#ef4444,#dc2626); color:white; border-color:#b91c1c;}
+        .option-button.show-correct {background-color:#dcfce7; border-color:#22c55e; color:#15803d;}
+        .confetti-effect {position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:5rem; animation:pop-and-fade 1.5s ease-out forwards; opacity:0; pointer-events:none;}
+        @keyframes pop-and-fade {0%{transform:translate(-50%,-50%) scale(0.5);opacity:0;}50%{opacity:1;}100%{transform:translate(-50%,-50%) scale(2);opacity:0;}}
+        .progress-bar-container {background-color:#e5e7eb; border-radius:9999px; overflow:hidden; height:12px;}
+        .progress-bar {height:100%; background:linear-gradient(to right,#a78bfa,#8b5cf6); transition:width 0.5s ease-in-out;}
+        #question-text.fade-in {animation:fadeIn 0.5s ease-out;}
+        @keyframes fadeIn {from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+    </style>
+</head>
+<body>
+    <div id="game" class="game-container">
+        <h1 class="text-2xl font-bold mb-4 text-gray-800">نتعلم مع النجدة التعليمية</h1>
+        <h2 class="text-xl font-semibold mb-6 text-gray-700">اختبار الرياضيات الذكي</h2>
+        <div class="flex justify-between items-center mb-4">
+            <div id="score-display" class="text-lg font-bold text-indigo-600 bg-indigo-100 px-4 py-1 rounded-full">النقاط: 0</div>
+            <div id="progress-text" class="text-sm text-gray-600">السؤال 1 من 30</div>
+        </div>
+        <div id="question-area" class="min-h-[120px] flex flex-col justify-center items-center mb-4">
+            <p id="question-text" class="text-3xl font-extrabold text-gray-800"></p>
+        </div>
+        <div id="options-container" class="grid grid-cols-1 gap-4 mb-4">
+            <button class="option-button" id="option-1"></button>
+            <button class="option-button" id="option-2"></button>
+            <button class="option-button" id="option-3"></button>
+        </div>
+        <div id="feedback-area" class="min-h-[80px]">
+            <div id="feedback-message" class="text-xl font-bold"></div>
+            <button id="next-question-btn" class="hidden mt-4 bg-indigo-600 text-white px-8 py-3 rounded-lg font-semibold shadow-md hover:bg-indigo-700 transition-transform transform hover:scale-105 active:scale-95">السؤال التالي</button>
+        </div>
+        <div id="confetti-effect" class="confetti-effect hidden">🎉</div>
+    </div>
+
+    <!-- الأصوات -->
+    <audio id="correct-sound" src="https://www.soundjay.com/button/sounds/button-3.mp3"></audio>
+    <audio id="wrong-sound" src="https://www.soundjay.com/button/sounds/button-10.mp3"></audio>
+
+    <script>
+        const questionTextElement = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const confettiEffect = document.getElementById('confetti-effect');
+        const scoreDisplay = document.getElementById('score-display');
+        const progressText = document.getElementById('progress-text');
+        const nextQuestionBtn = document.getElementById('next-question-btn');
+        const optionButtons = [
+            document.getElementById('option-1'),
+            document.getElementById('option-2'),
+            document.getElementById('option-3')
+        ];
+        const correctSound = document.getElementById('correct-sound');
+        const wrongSound = document.getElementById('wrong-sound');
+
+        let score = 0;
+        let questionNumber = 0;
+        const totalQuestionsPerRound = 30;
+        let usedQuestions = [];
+
+        const operations = ["+", "−", "×", "÷"];
+
+        function generateQuestion() {
+            let op = operations[Math.floor(Math.random()*operations.length)];
+            let num1, num2;
+
+            switch(op){
+                case "+":
+                    num1 = Math.floor(Math.random()*201); 
+                    num2 = Math.floor(Math.random()*201);
+                    break;
+                case "−":
+                    num1 = Math.floor(Math.random()*201);
+                    num2 = Math.floor(Math.random()*201);
+                    if(num2>num1){ [num1,num2] = [num2,num1]; }
+                    break;
+                case "×":
+                    num1 = Math.floor(Math.random()*12+1); 
+                    num2 = Math.floor(Math.random()*12+1);
+                    break;
+                case "÷":
+                    num2 = Math.floor(Math.random()*12+1); 
+                    let temp = Math.floor(Math.random()*41+1); 
+                    num1 = num2 * temp;
+                    break;
+            }
+
+            let question = `${num1} ${op} ${num2} = ?`;
+            let correctAnswer;
+            switch(op){
+                case "+": correctAnswer = (num1+num2).toString(); break;
+                case "−": correctAnswer = (num1-num2).toString(); break;
+                case "×": correctAnswer = (num1*num2).toString(); break;
+                case "÷": correctAnswer = (num1/num2).toString(); break;
+            }
+
+            let incorrect1 = (parseInt(correctAnswer)+Math.floor(Math.random()*10+1)).toString();
+            let incorrect2 = (parseInt(correctAnswer)-Math.floor(Math.random()*10+1)).toString();
+            if(incorrect1===correctAnswer) incorrect1=(parseInt(correctAnswer)+5).toString();
+            if(incorrect2===correctAnswer) incorrect2=(parseInt(correctAnswer)-5).toString();
+
+            return {questionText:question, correctAnswer:correctAnswer, incorrectOptions:[incorrect1,incorrect2]};
+        }
+
+        function loadQuestion(){
+            questionNumber++;
+            updateProgress();
+
+            let questionData;
+            do{
+                questionData = generateQuestion();
+            }while(usedQuestions.includes(questionData.questionText));
+            usedQuestions.push(questionData.questionText);
+
+            questionTextElement.textContent = questionData.questionText;
+            let allOptions = [...questionData.incorrectOptions, questionData.correctAnswer];
+            allOptions.sort(()=>Math.random()-0.5);
+
+            optionButtons.forEach((button,i)=>{
+                button.textContent = allOptions[i];
+                button.disabled=false;
+                button.className='option-button';
+                button.onclick=()=>checkAnswer(button,questionData.correctAnswer);
+            });
+        }
+
+        function checkAnswer(selectedButton,correctAnswer){
+            optionButtons.forEach(btn=>btn.disabled=true);
+            if(selectedButton.textContent===correctAnswer){
+                score++; 
+                selectedButton.classList.add('correct');
+                feedbackMessage.textContent="إجابة رائعة! 🎉"; 
+                showConfetti();
+                correctSound.play();
+            }else{
+                selectedButton.classList.add('incorrect');
+                let correctBtn=optionButtons.find(b=>b.textContent===correctAnswer);
+                if(correctBtn) correctBtn.classList.add('show-correct');
+                feedbackMessage.textContent="حاول مرة أخرى!";
+                wrongSound.play();
+            }
+            scoreDisplay.textContent=`النقاط: ${score}`;
+            nextQuestionBtn.classList.remove('hidden');
+        }
+
+        function updateProgress(){
+            if(questionNumber>totalQuestionsPerRound){
+                questionTextElement.textContent=`أحسنت! نتيجتك النهائية هي ${score} من ${totalQuestionsPerRound}.`;
+                optionsContainer.classList.add('hidden');
+                feedbackMessage.innerHTML='';
+                nextQuestionBtn.textContent='ابدأ جولة جديدة';
+                nextQuestionBtn.onclick=()=>{score=0; questionNumber=0; usedQuestions=[]; scoreDisplay.textContent='النقاط: 0'; optionsContainer.classList.remove('hidden'); nextQuestionBtn.textContent='السؤال التالي'; loadQuestion();};
+                return;
+            }
+            progressText.textContent=`السؤال ${questionNumber} من ${totalQuestionsPerRound}`;
+        }
+
+        function showConfetti(){
+            confettiEffect.classList.remove('hidden');
+            confettiEffect.style.animation='none';
+            confettiEffect.offsetHeight;
+            confettiEffect.style.animation='pop-and-fade 1.5s ease-out forwards';
+        }
+
+        window.onload=()=>{
+            nextQuestionBtn.onclick=loadQuestion;
+            loadQuestion();
+        }
+    </script>
+</body>
+</html>
